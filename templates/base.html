@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}SecondChance{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <header class="navbar">
+        <a class="brand" href="{{ url_for('index') }}">
+            <span class="brand-icon">↻</span> SecondChance
+        </a>
+
+        <nav>
+            <a href="{{ url_for('index') }}">Explore</a>
+            <a href="{{ url_for('list_item') }}">Give an Item</a>
+            <a href="{{ url_for('requests_page') }}">Requests</a>
+            <a href="{{ url_for('impact') }}">Our Impact</a>
+        </nav>
+    </header>
+
+    <main class="container">
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                {% for message in messages %}
+                    <div class="flash-message">{{ message }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer>
+        <p>SecondChance — Give Old Things a New Life</p>
+        <p>Reuse more. Waste less. Help your community.</p>
+    </footer>
+</body>
+</html>
