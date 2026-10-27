@@ -1,0 +1,86 @@
+
+{% extends "base.html" %}
+
+{% block title %}Explore Items | SecondChance{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="hero-text">
+        <span class="eyebrow">A LITTLE KINDNESS GOES A LONG WAY</span>
+        <h1>One person's unused item.<br><span>Another person's new beginning.</span></h1>
+        <p>Give useful things a second life. Discover books, school supplies,
+           clothes and household essentials shared by your community.</p>
+        <a class="button" href="{{ url_for('list_item') }}">＋ Give an Item</a>
+        <a class="button button-light" href="{{ url_for('impact') }}">See Our Impact</a>
+    </div>
+    <div class="hero-art">
+        <div class="art-circle">♻</div>
+        <div class="art-note">Good things deserve<br>another chance.</div>
+    </div>
+</section>
+
+<section class="section-heading">
+    <div>
+        <span class="eyebrow">PASS IT FORWARD</span>
+        <h2>Explore available items</h2>
+        <p>Find something useful, or share something you no longer need.</p>
+    </div>
+       <span class="count-pill">{{ items|length }} items available</span>
+</section>
+
+<form action="{{ url_for('search_items') }}" method="GET" class="search-form">
+    <input
+        type="text"
+        name="q"
+        placeholder="Search by item name or category..."
+        required
+    >
+    <button type="submit" class="button">Search</button>
+    <a class="button button-light" href="{{ url_for('index') }}">Show All Items</a>
+</form>
+
+<section class="item-grid">
+    {% for item in items %}
+    <article class="item-card">
+        <div class="item-category">{{ item.category }}</div>
+        <h3>
+    <a href="{{ url_for('item_details', item_id=item.item_id) }}"
+       class="text-link">
+        {{ item.item_name }}
+    </a>
+</h3>
+        <p class="item-condition">Condition: {{ item.item_condition }}</p>
+        <p>{{ item.description or "A useful item ready for a new home." }}</p>
+        <div class="item-footer">
+            <span>Shared by {{ item.donor_name }}</span>
+            <span class="status">{{ item.status }}</span>
+        </div>
+
+        <form class="request-form" method="POST"
+              action="{{ url_for('request_item', item_id=item.item_id) }}">
+            <input type="text" name="requester_name"
+                   placeholder="Your name" maxlength="100" required>
+            <textarea name="message" placeholder="Why do you need this? (optional)"
+                      maxlength="300"></textarea>
+            <button type="submit" class="button">Request this item</button>
+        </form>
+    </article>
+    {% else %}
+<div class="empty-state">
+    {% if request.endpoint == 'search_items' %}
+        <h3>No matching items found</h3>
+        <p>Try another item name or category.</p>
+        <a class="button button-light" href="{{ url_for('index') }}">
+            Show All Items
+        </a>
+    {% else %}
+        <h3>No items listed yet</h3>
+        <p>Be the first to share something useful with your community.</p>
+        <a class="button" href="{{ url_for('list_item') }}">
+            List the first item
+        </a>
+    {% endif %}
+</div>
+    {% endfor %}
+</section>
+{% endblock %}
