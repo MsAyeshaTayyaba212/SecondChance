@@ -1,0 +1,62 @@
+
+{% extends "base.html" %}
+
+{% block title %}Requests | SecondChance{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">COMMUNITY CONNECTIONS</span>
+    <h1>Item requests</h1>
+    <p>See who needs an item and record completed exchanges.</p>
+</section>
+
+{% if requests_list %}
+<div class="request-list">
+    {% for req in requests_list %}
+    <article class="request-card">
+        <div class="request-card-top">
+            <div>
+                <span class="category-tag">{{ req.status }}</span>
+                <h2>{{ req.item_name }}</h2>
+                <p>Requested by <strong>{{ req.requester_name }}</strong></p>
+                <p>Shared by {{ req.donor_name }}</p>
+            </div>
+        </div>
+
+        {% if req.message %}
+        <blockquote>{{ req.message }}</blockquote>
+        {% endif %}
+
+        <p class="muted">Request ID: {{ req.request_id }}</p>
+
+               {% if req.status == "Pending" %}
+        <div class="request-actions">
+            <form method="POST"
+                  action="{{ url_for('complete_exchange', request_id=req.request_id) }}">
+                <button class="button" type="submit">
+                    Mark exchange completed
+                </button>
+            </form>
+
+            <form method="POST"
+                  action="{{ url_for('cancel_request', request_id=req.request_id) }}"
+                  onsubmit="return confirm('Are you sure you want to cancel this request?');">
+                <button class="button button-light" type="submit">
+                    Cancel Request
+                </button>
+            </form>
+        </div>
+        {% else %}
+        <p class="status">Exchange completed</p>
+        {% endif %}
+    </article>
+    {% endfor %}
+</div>
+{% else %}
+<div class="empty-state">
+    <h2>No requests yet</h2>
+    <p>When someone requests an available item, it will appear here.</p>
+    <a class="button" href="{{ url_for('index') }}">Explore items</a>
+</div>
+{% endif %}
+{% endblock %}
