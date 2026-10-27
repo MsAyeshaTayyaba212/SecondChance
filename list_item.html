@@ -1,0 +1,70 @@
+
+{% extends "base.html" %}
+
+{% block title %}Give an Item | SecondChance{% endblock %}
+
+{% block content %}
+<section class="form-page">
+    <div class="form-intro">
+        <span class="eyebrow">MAKE A DIFFERENCE</span>
+        <h1>Give your things a <span>second chance.</span></h1>
+        <p>That book gathering dust or that backpack you no longer use
+           could make someone's day. List it here and pass it forward.</p>
+
+        <div class="promise-card">
+            <span class="promise-icon">♻</span>
+            <div>
+                <h3>Small action, meaningful impact</h3>
+                <p>Every usable item shared is one less item going to waste.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="form-card">
+        <h2>List an item</h2>
+        <p class="muted">Tell the community what you would like to share.</p>
+
+        <form method="POST" action="{{ url_for('list_item') }}">
+            <label for="item_name">Item name</label>
+            <input id="item_name" type="text" name="item_name"
+                   placeholder="e.g. Class 12 Physics textbook"
+                   maxlength="100" required>
+
+            <label for="category">Category</label>
+            <select id="category" name="category" required>
+                <option value="">Choose a category</option>
+                <option>Books</option>
+                <option>School Supplies</option>
+                <option>Clothes</option>
+                <option>Household</option>
+                <option>Other</option>
+            </select>
+
+            <label for="item_condition">Condition</label>
+            <select id="item_condition" name="item_condition" required>
+                <option value="">Choose condition</option>
+                <option>Like New</option>
+                <option>Very Good</option>
+                <option>Good</option>
+                <option>Usable</option>
+            </select>
+
+            <label for="description">Description</label>
+            <textarea id="description" name="description"
+                      placeholder="Describe the item and any important details..."
+                      maxlength="500" rows="4"></textarea>
+
+            <label for="donor_name">Your name</label>
+            <input id="donor_name" type="text" name="donor_name"
+                   placeholder="Enter your name"
+                   maxlength="100" required>
+
+            <button type="submit" class="button button-full">
+                Share this item →
+            </button>
+        </form>
+
+        <p class="form-note">Please list only clean, usable items that are safe to reuse.</p>
+    </div>
+</section>
+{% endblock %}

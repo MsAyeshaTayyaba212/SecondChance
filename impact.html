@@ -1,0 +1,63 @@
+
+{% extends "base.html" %}
+
+{% block title %}Our Impact | SecondChance{% endblock %}
+
+{% block content %}
+<section class="page-heading">
+    <span class="eyebrow">SMALL ACTIONS, BIG CHANGE</span>
+    <h1>Our community impact</h1>
+    <p>Every shared item is an opportunity to help someone
+       and reduce unnecessary waste.</p>
+</section>
+
+<section class="impact-intro">
+    <div>
+        <h2>Giving useful things a second life.</h2>
+        <p>SecondChance encourages people to share usable belongings
+           instead of throwing them away. Together, we can support
+           students, help families and build a more sustainable community.</p>
+    </div>
+    <div class="impact-symbol">♻</div>
+</section>
+
+<section class="stats-grid">
+    <article class="stat-card">
+        <span class="stat-icon">📦</span>
+        <p>Total items listed</p>
+        <h2>{{ total_items }}</h2>
+        <span class="stat-note">Items shared with the community</span>
+    </article>
+
+    <article class="stat-card">
+        <span class="stat-icon">🎁</span>
+        <p>Available items</p>
+        <h2>{{ available_items }}</h2>
+        <span class="stat-note">Waiting for a new home</span>
+    </article>
+
+    <article class="stat-card">
+        <span class="stat-icon">🤝</span>
+        <p>Requests received</p>
+        <h2>{{ total_requests }}</h2>
+        <span class="stat-note">People interested in shared items</span>
+    </article>
+
+    <article class="stat-card">
+        <span class="stat-icon">🌱</span>
+        <p>Successful exchanges</p>
+        <h2>{{ reused_items }}</h2>
+        <span class="stat-note">Items recorded as reused</span>
+    </article>
+</section>
+
+<section class="impact-message">
+    <h2>One item can make a difference.</h2>
+    <p>A textbook can help another student learn.
+       A backpack can support a school journey.
+       A useful household item can make someone's day easier.</p>
+    <a class="button" href="{{ url_for('list_item') }}">
+        Share something useful →
+    </a>
+</section>
+{% endblock %}
