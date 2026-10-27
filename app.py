@@ -1,0 +1,258 @@
+
+from flask import Flask, render_template, request, redirect, url_for, flash
+import mysql.connector
+import os
+
+app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "secondchance-demo-key")
+
+
+def get_db():
+    return mysql.connector.connect(
+        host=os.environ.get("DB_HOST", "localhost"),
+        user=os.environ.get("DB_USER", "root"),
+        password=os.environ.get("DB_PASSWORD", "Class12@123"),
+        database=os.environ.get("DB_NAME", "secondchance"),
+        port=int(os.environ.get("DB_PORT", "3306"))
+    )
+
+
+@app.route("/item/<int:item_id>")
+def item_details(item_id):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute(
+        "SELECT * FROM items WHERE item_id = %s",
+        (item_id,)
+    )
+    item = cursor.fetchone()
+
+    cursor.close()
+    db.close()
+
+    if item is None:
+        flash("Item not found.")
+        return redirect(url_for("index"))
+
+    return render_template("item_details.html", item=item)
+
+
+
+@app.route("/")
+def index():
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(
+        "SELECT * FROM items WHERE status = 'Available' ORDER BY date_listed DESC"
+    )
+    items = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return render_template("index.html", items=items)
+@app.route("/search")
+def search_items():
+    keyword = request.args.get("q", "").strip()
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute(
+        """SELECT * FROM items
+        WHERE status = 'Available'
+        AND (item_name LIKE %s OR category LIKE %s)
+        ORDER BY date_listed DESC""",
+        (f"%{keyword}%", f"%{keyword}%")
+    )
+
+    items = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    return render_template("index.html", items=items)
+
+
+@app.route("/list-item", methods=["GET", "POST"])
+def list_item():
+    if request.method == "POST":
+        name = request.form["item_name"].strip()
+        category = request.form["category"]
+        condition = request.form["item_condition"]
+        description = request.form["description"].strip()
+        donor = request.form["donor_name"].strip()
+
+        if not name or not donor:
+            flash("Please enter the item name and your name.")
+            return redirect(url_for("list_item"))
+
+        db = get_db()
+        cursor = db.cursor()
+        cursor.execute(
+            """INSERT INTO items
+            (item_name, category, item_condition, description, donor_name)
+            VALUES (%s, %s, %s, %s, %s)""",
+            (name, category, condition, description, donor)
+        )
+        db.commit()
+        cursor.close()
+        db.close()
+
+        flash("Your item has been listed successfully!")
+        return redirect(url_for("index"))
+
+    return render_template("list_item.html")
+
+
+@app.route("/request-item/<int:item_id>", methods=["POST"])
+def request_item(item_id):
+    requester = request.form["requester_name"].strip()
+    message = request.form.get("message", "").strip()
+
+    if not requester:
+        flash("Please enter your name to request an item.")
+        return redirect(url_for("index"))
+
+    db = get_db()
+    cursor = db.cursor()
+    cursor.execute(
+        "SELECT item_id FROM items WHERE item_id=%s AND status='Available'",
+        (item_id,)
+    )
+    item = cursor.fetchone()
+
+    if item:
+        cursor.execute(
+            """INSERT INTO requests (item_id, requester_name, message)
+            VALUES (%s, %s, %s)""",
+            (item_id, requester, message)
+        )
+        db.commit()
+        flash("Your request has been submitted!")
+    else:
+        flash("This item is no longer available.")
+
+    cursor.close()
+    db.close()
+    return redirect(url_for("index"))
+
+
+@app.route("/requests")
+def requests_page():
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute(
+        """SELECT r.request_id, r.requester_name, r.message, r.status,
+        r.request_date, i.item_name, i.donor_name, i.item_id
+        FROM requests r
+        JOIN items i ON r.item_id = i.item_id
+        ORDER BY r.request_date DESC"""
+    )
+    requests_list = cursor.fetchall()
+    cursor.close()
+    db.close()
+    return render_template("requests.html", requests_list=requests_list)
+@app.route("/cancel-request/<int:request_id>", methods=["POST"])
+def cancel_request(request_id):
+    db = get_db()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM requests WHERE request_id = %s AND status = 'Pending'",
+            (request_id,)
+        )
+
+        if cursor.rowcount == 1:
+            db.commit()
+            flash("Pending request cancelled successfully!")
+        else:
+            db.rollback()
+            flash("This request cannot be cancelled.")
+
+    except mysql.connector.Error:
+        db.rollback()
+        flash("Unable to cancel the request. Please try again.")
+
+    finally:
+        cursor.close()
+        db.close()
+
+    return redirect(url_for("requests_page"))
+
+@app.route("/complete-exchange/<int:request_id>", methods=["POST"])
+def complete_exchange(request_id):
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    try:
+        db.start_transaction()
+        cursor.execute(
+            """SELECT r.item_id, r.requester_name, r.status,
+            i.donor_name, i.status AS item_status
+            FROM requests r
+            JOIN items i ON r.item_id = i.item_id
+            WHERE r.request_id = %s FOR UPDATE""",
+            (request_id,)
+        )
+        record = cursor.fetchone()
+
+        if record and record["status"] == "Pending" and record["item_status"] == "Available":
+            cursor.execute(
+                "INSERT INTO exchanges (item_id, donor_name, receiver_name) VALUES (%s, %s, %s)",
+                (record["item_id"], record["donor_name"], record["requester_name"])
+            )
+            cursor.execute(
+                "UPDATE items SET status='Exchanged' WHERE item_id=%s",
+                (record["item_id"],)
+            )
+            cursor.execute(
+                "UPDATE requests SET status='Completed' WHERE request_id=%s",
+                (request_id,)
+            )
+            db.commit()
+            flash("Exchange completed successfully!")
+        else:
+            db.rollback()
+            flash("This request cannot be completed.")
+
+    except mysql.connector.Error:
+        db.rollback()
+        flash("Database error. Please check the database and try again.")
+    finally:
+        cursor.close()
+        db.close()
+
+    return redirect(url_for("requests_page"))
+
+
+@app.route("/impact")
+def impact():
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute("SELECT COUNT(*) AS total FROM items")
+    total_items = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total FROM items WHERE status='Available'")
+    available_items = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total FROM requests")
+    total_requests = cursor.fetchone()["total"]
+
+    cursor.execute("SELECT COUNT(*) AS total FROM exchanges")
+    reused_items = cursor.fetchone()["total"]
+
+    cursor.close()
+    db.close()
+
+    return render_template(
+        "impact.html",
+        total_items=total_items,
+        available_items=available_items,
+        total_requests=total_requests,
+        reused_items=reused_items
+    )
+
+
+if __name__ == "__main__":
+    app.run(debug=True)

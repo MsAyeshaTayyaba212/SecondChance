@@ -1,0 +1,22 @@
+
+services:
+  - type: web
+    name: secondchance
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app_render:app
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: secondchance
+      - key: DB_PORT
+        value: "3306"
+      - key: SECRET_KEY
+        generateValue: true
