@@ -1,0 +1,41 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Item | SecondChance</title>
+</head>
+<body>
+    <h1>Edit Item</h1>
+    <p>Update the details of this item.</p>
+
+    {% with messages = get_flashed_messages() %}
+        {% for message in messages %}
+            <p>{{ message }}</p>
+        {% endfor %}
+    {% endwith %}
+
+    <form method="POST">
+        <label for="item_name">Item Name:</label><br>
+        <input type="text" id="item_name" name="item_name"
+               value="{{ item.item_name }}" required><br><br>
+
+        <label for="category">Category:</label><br>
+        <input type="text" id="category" name="category"
+               value="{{ item.category }}" required><br><br>
+
+        <label for="item_condition">Condition:</label><br>
+        <input type="text" id="item_condition" name="item_condition"
+               value="{{ item.item_condition }}" required><br><br>
+
+        <label for="description">Description:</label><br>
+        <textarea id="description" name="description"
+                  rows="4" cols="40">{{ item.description or '' }}</textarea><br><br>
+
+        <button type="submit">Save Changes</button>
+    </form>
+
+    <p><a href="{{ url_for('manage_items') }}">Back to Manage Items</a></p>
+</body>
+</html>
