@@ -5,7 +5,7 @@ import os
 
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY", "secondchance-demo-key")
-
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
 def get_db():
     return mysql.connector.connect(
