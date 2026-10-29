@@ -327,7 +327,24 @@ def admin_login():
 
     return render_template("admin_login.html")
 
+@app.route("/manage-items")
+def manage_items():
+    if not session.get("is_admin"):
+        flash("Please log in as admin first.")
+        return redirect(url_for("admin_login"))
 
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute(
+        "SELECT * FROM items ORDER BY date_listed DESC"
+    )
+    items = cursor.fetchall()
+
+    cursor.close()
+    db.close()
+
+    return render_template("manage_items.html", items=items)
 @app.route("/admin-logout")
 def admin_logout():
     session.pop("is_admin", None)
