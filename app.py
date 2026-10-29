@@ -346,6 +346,89 @@ def manage_items():
 
     return render_template("manage_items.html", items=items)
 @app.route("/admin-logout")
+@app.route("/edit-item/<int:item_id>", methods=["GET", "POST"])
+def edit_item(item_id):
+    if not session.get("is_admin"):
+        flash("Please log in as admin first.")
+        return redirect(url_for("admin_login"))
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    if request.method == "POST":
+        name = request.form.get("item_name", "").strip()
+        category = request.form.get("category", "").strip()
+        condition = request.form.get("item_condition", "").strip()
+        description = request.form.get("description", "").strip()
+
+        if not name or not category or not condition:
+            flash("Name, category and condition are required.")
+            cursor.execute(
+                "SELECT * FROM items WHERE item_id = %s", (item_id,)
+            )
+            item = cursor.fetchone()
+            cursor.close()
+            db.close()
+            if item is None:
+                flash("Item not found.")
+                return redirect(url_for("manage_items"))
+            return render_template("edit_item.html", item=item)
+
+        cursor.execute(
+            """UPDATE items
+               SET item_name=%s, category=%s,
+                   item_condition=%s, description=%s
+               WHERE item_id=%s""",
+            (name, category, condition, description, item_id)
+        )
+        db.commit()
+        cursor.close()
+        db.close()
+
+        flash("Item updated successfully!")
+        return redirect(url_for("manage_items"))
+
+    cursor.execute("SELECT * FROM items WHERE item_id = %s", (item_id,))
+    item = cursor.fetchone()
+    cursor.close()
+    db.close()
+
+    if item is None:
+        flash("Item not found.")
+        return redirect(url_for("manage_items"))
+
+    return render_template("edit_item.html", item=item)
+
+
+@app.route("/delete-item/<int:item_id>", methods=["POST"])
+def delete_item(item_id):
+    if not session.get("is_admin"):
+        flash("Please log in as admin first.")
+        return redirect(url_for("admin_login"))
+
+    db = get_db()
+    cursor = db.cursor()
+
+    try:
+        cursor.execute(
+            "DELETE FROM items WHERE item_id = %s",
+            (item_id,)
+        )
+
+        if cursor.rowcount == 1:
+            db.commit()
+            flash("Item deleted successfully!")
+        else:
+            db.rollback()
+            flash("Item not found.")
+    except mysql.connector.Error:
+        db.rollback()
+        flash("This item may have existing requests or exchanges.")
+    finally:
+        cursor.close()
+        db.close()
+
+    return redirect(url_for("manage_items"))
 def admin_logout():
     session.pop("is_admin", None)
     flash("You have logged out.")
