@@ -345,7 +345,6 @@ def manage_items():
     db.close()
 
     return render_template("manage_items.html", items=items)
-@app.route("/admin-logout")
 @app.route("/edit-item/<int:item_id>", methods=["GET", "POST"])
 def edit_item(item_id):
     if not session.get("is_admin"):
@@ -429,9 +428,11 @@ def delete_item(item_id):
         db.close()
 
     return redirect(url_for("manage_items"))
+@app.route("/admin-logout")
 def admin_logout():
     session.pop("is_admin", None)
     flash("You have logged out.")
     return redirect(url_for("index"))
 if __name__ == "__main__":
     app.run(debug=True)
+
