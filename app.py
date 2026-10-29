@@ -1,5 +1,5 @@
 
-from flask import Flask, render_template, request, redirect, url_for, flash
+from flask import Flask, render_template, request, redirect, url_for, flash, session
 import mysql.connector
 import os
 
@@ -313,6 +313,25 @@ def impact():
         reused_items=reused_items
     )
 
+@app.route("/admin-login", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "POST":
+        password = request.form.get("password", "")
 
+        if ADMIN_PASSWORD and password == ADMIN_PASSWORD:
+            session["is_admin"] = True
+            flash("Admin login successful!")
+            return redirect(url_for("manage_items"))
+
+        flash("Incorrect password or admin password not configured.")
+
+    return render_template("admin_login.html")
+
+
+@app.route("/admin-logout")
+def admin_logout():
+    session.pop("is_admin", None)
+    flash("You have logged out.")
+    return redirect(url_for("index"))
 if __name__ == "__main__":
     app.run(debug=True)
