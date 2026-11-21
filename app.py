@@ -1,4 +1,3 @@
-
 from flask import Flask, render_template, request, redirect, url_for, flash, session
 import mysql.connector
 import os
@@ -17,6 +16,14 @@ def get_db():
     )
 def init_db():
     db = get_db()
+
+    # ADDED: connection check (same idea as the handout's is_connected())
+    if db.is_connected():
+        print("Connection established")
+        print(db)
+    else:
+        raise RuntimeError("Could not connect to the MySQL database")
+
     cursor = db.cursor()
 
     cursor.execute("""
@@ -55,6 +62,22 @@ def init_db():
         )
     """)
 
+    # ADDED: ALTER TABLE through Python (adds an optional location column).
+    # Error 1060 = "duplicate column", so running this again is harmless.
+    try:
+        cursor.execute(
+            "ALTER TABLE items ADD COLUMN location VARCHAR(100) DEFAULT NULL"
+        )
+        print("Table modified successfully")
+    except mysql.connector.Error as e:
+        if e.errno != 1060:
+            raise
+
+    # ADDED: show the table structure, like Desc in the handout
+    cursor.execute("DESCRIBE items")
+    for row in cursor:
+        print(row)
+
     cursor.execute("SELECT COUNT(*) FROM items")
     if cursor.fetchone()[0] == 0:
         cursor.executemany("""
@@ -71,6 +94,8 @@ def init_db():
             ("Study Table Lamp", "Household", "Good",
              "Working study lamp.", "Ananya")
         ])
+        # ADDED: rowcount after executemany
+        print(cursor.rowcount, "sample records inserted")
 
     db.commit()
     cursor.close()
@@ -147,17 +172,32 @@ def list_item():
 
         db = get_db()
         cursor = db.cursor()
-        cursor.execute(
-            """INSERT INTO items
-            (item_name, category, item_condition, description, donor_name)
-            VALUES (%s, %s, %s, %s, %s)""",
-            (name, category, condition, description, donor)
-        )
-        db.commit()
-        cursor.close()
-        db.close()
 
-        flash("Your item has been listed successfully!")
+        # ADDED: try / except / rollback + rowcount
+        try:
+            cursor.execute(
+                """INSERT INTO items
+                (item_name, category, item_condition, description, donor_name)
+                VALUES (%s, %s, %s, %s, %s)""",
+                (name, category, condition, description, donor)
+            )
+
+            if cursor.rowcount == 1:
+                db.commit()
+                flash("Your item has been listed successfully!")
+            else:
+                db.rollback()
+                flash("Item could not be listed.")
+
+        except mysql.connector.Error:
+            db.rollback()
+            flash("Unable to list the item. Please try again.")
+            return redirect(url_for("list_item"))
+
+        finally:
+            cursor.close()
+            db.close()
+
         return redirect(url_for("index"))
 
     return render_template("list_item.html")
@@ -174,25 +214,39 @@ def request_item(item_id):
 
     db = get_db()
     cursor = db.cursor()
-    cursor.execute(
-        "SELECT item_id FROM items WHERE item_id=%s AND status='Available'",
-        (item_id,)
-    )
-    item = cursor.fetchone()
 
-    if item:
+    # ADDED: try / except / rollback + rowcount
+    try:
         cursor.execute(
-            """INSERT INTO requests (item_id, requester_name, message)
-            VALUES (%s, %s, %s)""",
-            (item_id, requester, message)
+            "SELECT item_id FROM items WHERE item_id=%s AND status='Available'",
+            (item_id,)
         )
-        db.commit()
-        flash("Your request has been submitted!")
-    else:
-        flash("This item is no longer available.")
+        item = cursor.fetchone()
 
-    cursor.close()
-    db.close()
+        if item:
+            cursor.execute(
+                """INSERT INTO requests (item_id, requester_name, message)
+                VALUES (%s, %s, %s)""",
+                (item_id, requester, message)
+            )
+
+            if cursor.rowcount == 1:
+                db.commit()
+                flash("Your request has been submitted!")
+            else:
+                db.rollback()
+                flash("Your request could not be saved.")
+        else:
+            flash("This item is no longer available.")
+
+    except mysql.connector.Error:
+        db.rollback()
+        flash("Unable to submit the request. Please try again.")
+
+    finally:
+        cursor.close()
+        db.close()
+
     return redirect(url_for("index"))
 
 
@@ -373,18 +427,32 @@ def edit_item(item_id):
                 return redirect(url_for("manage_items"))
             return render_template("edit_item.html", item=item)
 
-        cursor.execute(
-            """UPDATE items
-               SET item_name=%s, category=%s,
-                   item_condition=%s, description=%s
-               WHERE item_id=%s""",
-            (name, category, condition, description, item_id)
-        )
-        db.commit()
-        cursor.close()
-        db.close()
+        # ADDED: try / except / rollback + rowcount
+        try:
+            cursor.execute(
+                """UPDATE items
+                   SET item_name=%s, category=%s,
+                       item_condition=%s, description=%s
+                   WHERE item_id=%s""",
+                (name, category, condition, description, item_id)
+            )
 
-        flash("Item updated successfully!")
+            # rowcount is 0 if nothing actually changed, so 0 is not an error
+            if cursor.rowcount == 1:
+                db.commit()
+                flash("Item updated successfully!")
+            else:
+                db.rollback()
+                flash("No changes were made to the item.")
+
+        except mysql.connector.Error:
+            db.rollback()
+            flash("Unable to update the item. Please try again.")
+
+        finally:
+            cursor.close()
+            db.close()
+
         return redirect(url_for("manage_items"))
 
     cursor.execute("SELECT * FROM items WHERE item_id = %s", (item_id,))
@@ -435,4 +503,5 @@ def admin_logout():
     return redirect(url_for("index"))
 if __name__ == "__main__":
     app.run(debug=True)
-
+            
+                                                    
