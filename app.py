@@ -1,4 +1,5 @@
-from flask import Flask, render_template, request, redirect, url_for, flash, session
+
+from flask import Flask, render_template, render_template_string, request, redirect, url_for, flash, session
 import mysql.connector
 import os
 
@@ -496,6 +497,41 @@ def delete_item(item_id):
         db.close()
 
     return redirect(url_for("manage_items"))
+@app.route("/table-structure")
+def table_structure():
+    if not session.get("is_admin"):
+        flash("Please log in as admin first.")
+        return redirect(url_for("admin_login"))
+
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+    cursor.execute("DESCRIBE items")
+    columns = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    return render_template_string("""
+{% extends "base.html" %}
+{% block content %}
+<h1>Structure of the items table</h1>
+<div class="card" style="overflow-x:auto;">
+<table style="width:100%; border-collapse:collapse; font-size:14px;">
+<tr>
+  <th align="left">Field</th><th align="left">Type</th>
+  <th align="left">Null</th><th align="left">Key</th>
+  <th align="left">Default</th><th align="left">Extra</th>
+</tr>
+{% for c in columns %}
+<tr>
+  <td>{{ c["Field"] }}</td><td>{{ c["Type"] }}</td>
+  <td>{{ c["Null"] }}</td><td>{{ c["Key"] }}</td>
+  <td>{{ c["Default"] }}</td><td>{{ c["Extra"] }}</td>
+</tr>
+{% endfor %}
+</table>
+</div>
+{% endblock %}
+""", columns=columns)
 @app.route("/admin-logout")
 def admin_logout():
     session.pop("is_admin", None)
@@ -504,4 +540,3 @@ def admin_logout():
 if __name__ == "__main__":
     app.run(debug=True)
             
-                                                    
