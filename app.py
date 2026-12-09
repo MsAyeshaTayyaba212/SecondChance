@@ -54,7 +54,26 @@ def index():
     db.close()
     return render_template("index.html", items=items)
 
+@app.route("/search")
+def search_items():
+    keyword = request.args.get("q", "").strip()
 
+    db = get_db()
+    cursor = db.cursor(dictionary=True)
+
+    cursor.execute(
+        """SELECT * FROM items
+        WHERE status = 'Available'
+        AND (item_name LIKE %s OR category LIKE %s)
+        ORDER BY date_listed DESC""",
+        (f"%{keyword}%", f"%{keyword}%")
+    )
+
+    items = cursor.fetchall()
+    cursor.close()
+    db.close()
+
+    return render_template("index.html", items=items)
 @app.route("/list-item", methods=["GET", "POST"])
 def list_item():
     if request.method == "POST":
